@@ -1,0 +1,49 @@
+name: Keep Render Service Awake
+
+on:
+  schedule:
+    # Ping every 10 minutes (Render free tier spins down after 15 minutes of idle time).
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-keep-awake
+  cancel-in-progress: true
+
+jobs:
+  ping-pong:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake Render service
+        env:
+          TARGET_URL: ${{ vars.RENDER_SERVICE_URL || secrets.RENDER_SERVICE_URL || vars.RENDER_DASHBOARD_URL || secrets.RENDER_DASHBOARD_URL }}
+        run: |
+          if [ -z "$TARGET_URL" ]; then
+            echo "::notice::RENDER_SERVICE_URL is not set yet in Repository Variables or Secrets; skipping ping."
+            echo "Add RENDER_SERVICE_URL (e.g. https://chaitanya-portfolio-dashboard.onrender.com) under Settings -> Secrets and variables -> Actions."
+            exit 0
+          fi
+
+          BASE_URL="${TARGET_URL%/}"
+          case "$BASE_URL" in
+            */ping|*/healthz) PING_URL="$BASE_URL" ;;
+            *) PING_URL="${BASE_URL}/healthz" ;;
+          esac
+
+          echo "Pinging ${PING_URL} ..."
+          HTTP_CODE=$(curl -sS -o /tmp/ping_resp.txt -w "%{http_code}" \
+            --max-time 65 --retry 3 --retry-delay 5 --retry-all-errors \
+            "$PING_URL" || true)
+
+          echo "Response status: ${HTTP_CODE}"
+          cat /tmp/ping_resp.txt || true
+          echo ""
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::warning::Service returned HTTP ${HTTP_CODE} (it may still be waking from cold start)."
+            exit 1
+          fi

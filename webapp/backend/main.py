@@ -73,6 +73,11 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/ping")
+def ping() -> dict[str, str]:
+    return {"status": "ok", "pong": "true"}
+
+
 # --- Public portfolio API (zero private info) ---
 
 
