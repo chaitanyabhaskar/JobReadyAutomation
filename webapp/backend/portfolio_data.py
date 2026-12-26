@@ -32,7 +32,7 @@ def get_public_portfolio() -> dict[str, Any]:
         "links": {
             "linkedin": "https://linkedin.com/in/chaitanya-bhaskar",
             "github": "https://github.com/chaitanyabhaskar",
-            "leetcode": "https://leetcode.com/chaitanya-chalapaka",
+            "leetcode": "https://leetcode.com/u/chalapakachaitanya20/",
             "email": contact_email,
         },
         "metrics": [
