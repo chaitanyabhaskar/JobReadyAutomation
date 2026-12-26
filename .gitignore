@@ -1,0 +1,59 @@
+# --- Secrets and runtime state (never commit) ---
+# State folder holds Playwright storage_state (session cookies) and the run lock.
+state/
+# Any JSON session files (storage_state exports) are secrets.
+*.json
+# The application tracker CSV contains personal application history.
+tracker.csv
+
+# Keep project/config JSON that is NOT a session file.
+!config.example.json
+!config.template.json
+!pyrightconfig.json
+!.kiro/
+!.kiro/**
+!webapp/frontend/package.json
+!webapp/frontend/package-lock.json
+
+# Personal config, resume files, scratch logs & lock files
+config.json
+tracker.csv.lock
+fitcheck.out
+resume/*.docx
+resume/*.backup.docx
+
+# Frontend / snapshot build artifacts
+webapp/frontend/node_modules/
+webapp/backend/static/
+webapp/snapshot/
+# Per-run logs, debug screenshots, undelivered-notification + unmatched-email logs.
+logs/
+
+# Tailored resumes are generated per job and may contain personal data.
+resume/tailored/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.env
+
+# --- Test / tooling caches ---
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

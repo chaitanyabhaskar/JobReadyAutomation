@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobtool"
+version = "0.1.0"
+description = "Self-hosted, Windows-based automated job application and tracking tool."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "playwright==1.63.0",
+    "python-docx==1.2.0",
+    "portalocker==4.4.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "hypothesis==6.168.3",
+]
+
+[project.scripts]
+jobtool = "jobtool.run:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-ra"
+asyncio_mode = "auto"
+markers = [
+    "property: property-based tests (Hypothesis), >=100 iterations each",
+    "integration: integration tests using fixtures / mock servers",
+    "smoke: smoke and config sanity checks",
+]

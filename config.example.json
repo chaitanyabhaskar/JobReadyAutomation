@@ -1,0 +1,143 @@
+{
+  "platforms": [
+    "naukri",
+    "linkedin",
+    "indeed"
+  ],
+  "search_preferences": {
+    "keywords": [
+      "fintech java backend engineer",
+      "payments microservices backend",
+      "LLM AI engineer python backend",
+      "WMS warehouse management java",
+      "supply chain backend engineer",
+      "distributed systems backend engineer"
+    ],
+    "locations": [
+      "India"
+    ],
+    "experience_level": "mid",
+    "work_mode": "any",
+    "experience_years": 3,
+    "max_job_age_days": 7
+  },
+  "daily_caps": {
+    "naukri": 10,
+    "linkedin": 8,
+    "indeed": 5
+  },
+  "recruiter_domains": [
+    "naukri.com",
+    "linkedin.com",
+    "indeed.com",
+    "myworkday.com",
+    "workday.com",
+    "taleo.net",
+    "greenhouse.io",
+    "lever.co",
+    "ashbyhq.com",
+    "smartrecruiters.com",
+    "icims.com",
+    "jobvite.com",
+    "successfactors.com",
+    "darwinbox.in",
+    "keka.com",
+    "zohorecruit.com",
+    "instahyre.com",
+    "cutshort.io",
+    "hirist.tech",
+    "wellfound.com",
+    "foundit.in"
+  ],
+  "phrase_patterns": {
+    "VIEWED": [
+      "your application was viewed",
+      "recruiter viewed your profile",
+      "application has been viewed"
+    ],
+    "SHORTLISTED": [
+      "you have been shortlisted",
+      "shortlisted for",
+      "profile has been shortlisted"
+    ],
+    "INTERVIEW": [
+      "interview scheduled",
+      "schedule your interview",
+      "invitation to interview"
+    ],
+    "ASSESSMENT": [
+      "assessment link",
+      "take the test",
+      "coding challenge",
+      "online assessment"
+    ]
+  },
+  "resume": {
+    "base_resume_path": "C:/Users/me/resume/base_resume.docx",
+    "resume_output_folder": "C:/Users/me/resume/tailored"
+  },
+  "email": {
+    "imap_host": "imap.gmail.com",
+    "imap_port": 993
+  },
+  "whatsapp_recipient": "Your WhatsApp contact name",
+  "questionnaire_answers": {
+    "total_experience_years": "3",
+    "java_experience_years": "3",
+    "python_experience_years": "3",
+    "notice_period": "30 days",
+    "current_ctc_lpa": "20",
+    "expected_ctc_lpa": "20",
+    "willing_to_relocate": "Yes",
+    "available_for_interview": "Yes",
+    "default_yes_no": "Yes",
+    "default_number": "3",
+    "default_text": "Yes"
+  },
+  "llm_enabled": true,
+  "confidence_threshold": 0.75,
+  "candidate_profile": "Backend software engineer with 3+ years of experience in Java, Spring Boot, SQL (Oracle/SQL Server/PostgreSQL), Python, microservices, Kafka, and AWS, plus hands-on LLM integration (OpenAI-compatible APIs, Gemini/Groq/Llama 3.3), structured-output & confidence-routing pipelines, multi-turn context management, AI agent workflows, and MCP tooling automation. Targeting fresh mid-level (~2-4 YoE) backend / distributed-systems / LLM-backend roles anywhere in India at product-based companies (fin-corp/fintech, AI-focused, WMS/supply-chain SaaS).",
+  "blocked_companies": [
+    "Infor",
+    "Infosys",
+    "CGI",
+    "TCS",
+    "Wipro",
+    "Cognizant",
+    "Accenture"
+  ],
+  "max_applications_per_company": 1,
+  "company_cooldown_days": 30,
+  "skip_previously_evaluated": true,
+  "max_required_experience_years": 4,
+  "mail_check_enabled": true,
+  "mail_check_lookback_days": 60,
+  "follow_up_enabled": true,
+  "follow_up_auto_send": false,
+  "follow_up_after_days": 7,
+  "follow_up_max_age_days": 30,
+  "follow_up_max_per_run": 5,
+  "follow_up_create_imap_draft": true,
+  "smtp_host": "smtp.gmail.com",
+  "smtp_port": 465,
+  "candidate_name": "Your Name",
+  "candidate_phone": "+91 0000000000",
+  "candidate_linkedin": "linkedin.com/in/your-profile",
+  "candidate_github": "github.com/your-profile",
+  "linkedin_alerts_enabled": true,
+  "linkedin_alert_lookback_days": 7,
+  "ats_scan_enabled": true,
+  "ats_max_job_age_days": 14,
+  "ats_max_vetted_per_run": 10,
+  "manual_apply_auto_run": true,
+  "manual_apply_max_per_run": 3,
+  "naukri_qa_auto_submit": true,
+  "target_companies": [
+    "Example Co",
+    "Another Co"
+  ],
+  "update_profile_resume": true,
+  "target_company_urls": {
+    "example co": "https://www.naukri.com/example-overview-12345"
+  }
+}

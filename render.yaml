@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: chaitanya-portfolio-dashboard
+    runtime: python
+    plan: free
+    buildCommand: |
+      pip install -r webapp/backend/requirements.txt
+      cd webapp/frontend && npm ci && npm run build
+    startCommand: uvicorn webapp.backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: DASHBOARD_ADMIN_USER
+        value: chaitanya
+      - key: DASHBOARD_ADMIN_PASS
+        sync: false
+      - key: DASHBOARD_SESSION_SECRET
+        generateValue: true
+      - key: DASHBOARD_SYNC_TOKEN
+        generateValue: true

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exported Windows Task Scheduler definition for the jobtool automated job
+  application tool.
+
+  This is the equivalent of what install_scheduled_task.ps1 registers, provided for
+  manual import. Two daily triggers at 10:00 and 15:00; runs as the current user with
+  least privilege (RunLevel LeastPrivilege, Interactive logon); one short-lived process
+  per trigger; missed windows are NOT caught up (StartWhenAvailable = false).
+
+  IST handling: these literal times (10:00 / 15:00) are correct when the HOST clock is
+  IST. If the host is in a different timezone, either use install_scheduled_task.ps1
+  with -LocalTimeIsIST:$false (which computes the local equivalent for you) or edit the
+  two <StartBoundary> times below to the host-local equivalent of 10:00 / 15:00 IST.
+
+  Before importing, replace the placeholders:
+    __USER__         -> DOMAIN\username (e.g. DESKTOP-ABC\me) in BOTH places below
+    __PYTHON_EXE__   -> full path to the venv python, e.g.
+                        C:\Workspace\Automated Job application tool\.venv\Scripts\python.exe
+    __APP_ROOT__     -> the jobtool application root, e.g.
+                        C:\Workspace\Automated Job application tool
+
+  Import with:
+    Register-ScheduledTask -Xml (Get-Content -Raw scripts\jobtool_task.xml) `
+        -TaskName "JobTool - Automated Job Application" -User "__USER__"
+-->
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Runs the jobtool automated job application tool three times daily (10:00 AM / 03:00 PM / 09:00 PM IST). One short-lived process per trigger; runs as the current user.</Description>
+    <URI>\JobTool - Automated Job Application</URI>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2024-01-01T10:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay>
+        <DaysInterval>1</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+    <CalendarTrigger>
+      <StartBoundary>2024-01-01T15:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay>
+        <DaysInterval>1</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+    <CalendarTrigger>
+      <StartBoundary>2024-01-01T21:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay>
+        <DaysInterval>1</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>__USER__</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>__PYTHON_EXE__</Command>
+      <Arguments>-m jobtool.run</Arguments>
+      <WorkingDirectory>__APP_ROOT__</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
