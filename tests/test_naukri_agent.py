@@ -149,6 +149,16 @@ def test_extract_latest_question_ignores_chrome_and_prior_answers() -> None:
         "Save",
     ]
     assert _extract_latest_question_from_lines(lines, {"3"}) == "What is your current notice period?"
+    assert (
+        _extract_latest_question_from_lines(
+            [
+                "Hi CHAITANYA BHASKAR CHALAPAKA, thank you for showing interest. "
+                "Kindly answer all the recruiter's questions to successfully apply for the job."
+            ],
+            set(),
+        )
+        == ""
+    )
 
 
 def test_agent_captcha_and_already_applied_and_external_redirect() -> None:

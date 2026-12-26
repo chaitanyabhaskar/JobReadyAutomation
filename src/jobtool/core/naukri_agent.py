@@ -78,13 +78,18 @@ def _extract_latest_question_from_lines(lines: list[str], seen_answers: set[str]
     """Pure helper: pick the newest bot question line from drawer text lines."""
     ignore_re = re.compile(
         r"^(?:save|submit|next|send|skip this question|skip|type message here\.{0,3}|"
-        r"close|back|ok|got it|hi|hello)$",
+        r"close|back|ok|got it|hi|hello|yes|no)$",
+        re.IGNORECASE,
+    )
+    greeting_re = re.compile(
+        r"(?:thank you for showing interest|kindly answer all|successfully apply for the job|"
+        r"answer a few questions|recruiter'?s questions)",
         re.IGNORECASE,
     )
     cleaned: list[str] = []
     for raw in lines:
         ln = re.sub(r"\s+", " ", (raw or "")).strip()
-        if not ln or ignore_re.match(ln):
+        if not ln or ignore_re.match(ln) or greeting_re.search(ln):
             continue
         if ln.lower() in seen_answers:
             continue
@@ -133,7 +138,7 @@ class NaukriChatbotAgent:
             )
 
         body = await self._safe_body_text(page)
-        if _APPLIED_RE.search(body):
+        if _APPLIED_RE.search(body) or await self._has_applied_button(page):
             return NaukriAgentResult(status="SUBMITTED", note="already applied on Naukri")
 
         # External company-site redirect cannot be handled by the Naukri Q&A drawer.
@@ -212,7 +217,9 @@ class NaukriChatbotAgent:
             )
             options: list[str] = list(info.get("options") or [])
             if not question:
-                break
+                # Drawer may still be rendering past the welcome greeting bubble.
+                await page.wait_for_timeout(1_200)
+                continue
 
             repeat_count[question] = repeat_count.get(question, 0) + 1
             if repeat_count[question] > 2:
@@ -234,15 +241,21 @@ class NaukriChatbotAgent:
                 unanswered.append(f"{question} ({src})")
                 break
 
-            # Choose exact option if chips/radios are present; else type into the composer.
+            # Choose exact option if chips/radios are present (or try clicking
+            # Yes/No inside the drawer even when custom radio DOM classes differ);
+            # otherwise type into the composer.
             matched_opt = _pick_matching_option(ans, options) if options else None
             interacted = False
+            chosen_value = ans
             if matched_opt:
                 interacted = await self._click_option(page, matched_opt)
                 chosen_value = matched_opt
+            elif ans.strip().lower() in ("yes", "no"):
+                interacted = await self._click_option(page, ans.strip())
+                if not interacted:
+                    interacted = await self._type_into_drawer(page, ans)
             else:
                 interacted = await self._type_into_drawer(page, ans)
-                chosen_value = ans
 
             if not interacted:
                 unanswered.append(f"{question} (input_not_found)")
@@ -335,30 +348,37 @@ class NaukriChatbotAgent:
                     }
                     if (!drawer) return { found: false };
 
-                    // Extract latest bot message bubble if marked.
+                    // Extract latest *real* bot question bubble (ignore greetings & "Skip").
+                    const greetingRe = /thank you for showing interest|kindly answer all|successfully apply for the job|answer a few questions|recruiter'?s questions/i;
                     let question = '';
                     const botEls = drawer.querySelectorAll(
                         'li.botItem .botMsg, .botMsg, li.botItem, [class*="botMsg" i], [class*="botItem" i]'
                     );
                     for (let i = botEls.length - 1; i >= 0; i--) {
                         const t = (botEls[i].innerText || '').replace(/\\s+/g, ' ').trim();
-                        if (t && !/skip this question/i.test(t)) {
+                        if (t && !/skip this question/i.test(t) && !greetingRe.test(t)) {
                             question = t;
                             break;
                         }
                     }
 
-                    // Extract selectable chip/radio option labels.
+                    // Extract selectable chip/radio option labels (CSS + structural fallback).
                     const optSet = new Set();
+                    const ignoreOpt = /^(save|submit|next|send|skip this question|skip|close|back)$/i;
                     const optEls = drawer.querySelectorAll(
                         '.singleselect-radiobutton-container label, .ssrc__radio-btn-container label, ' +
                         '.multiselectcheckboxes label, [class*="chatbot_Chip" i], [role="radio"], [role="option"], ' +
-                        'button.ssrc__radio-btn, input[type="radio"] + label, input[type="checkbox"] + label'
+                        'button.ssrc__radio-btn, input[type="radio"] + label, input[type="checkbox"] + label, ' +
+                        'input[type="radio"], label, [class*="radio" i], [class*="option" i]'
                     );
                     optEls.forEach(el => {
-                        if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
-                        const t = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-                        if (t && !/^(save|submit|skip this question|skip|close)$/i.test(t)) {
+                        const r = el.getBoundingClientRect();
+                        if (r.width === 0 || r.height === 0 || r.height > 76) return;
+                        let t = (el.innerText || el.textContent || el.value || '').replace(/\\s+/g, ' ').trim();
+                        if (el.tagName === 'INPUT' && !t && el.parentElement) {
+                            t = (el.parentElement.innerText || '').replace(/\\s+/g, ' ').trim();
+                        }
+                        if (t && t.length <= 60 && !ignoreOpt.test(t) && !greetingRe.test(t) && !t.includes('?')) {
                             optSet.add(t);
                         }
                     });
@@ -378,18 +398,66 @@ class NaukriChatbotAgent:
 
     @staticmethod
     async def _click_option(page: Any, option_label: str) -> bool:
-        try:
-            for locator in (
-                page.get_by_role("radio", name=re.compile(f"^{re.escape(option_label)}$", re.I)),
-                page.get_by_role("button", name=re.compile(f"^{re.escape(option_label)}$", re.I)),
-                page.locator(f"label:has-text('{option_label.replace(chr(39), '')}')"),
-                page.get_by_text(option_label, exact=True),
-            ):
-                if await locator.count() > 0:
-                    await locator.last.click(timeout=5_000)
+        target = option_label.strip()
+        # 1. Right-hand drawer Playwright locators (strictly visible & x > 400).
+        escaped_re = re.compile(rf"^\s*{re.escape(target)}\s*$", re.I)
+        safe_has = target.replace("'", "")
+        for locator in (
+            page.get_by_role("radio", name=escaped_re),
+            page.get_by_role("button", name=escaped_re),
+            page.locator(f"label:has-text('{safe_has}')"),
+            page.get_by_text(target, exact=True),
+        ):
+            try:
+                cnt = await locator.count()
+                for idx in range(cnt - 1, -1, -1):
+                    el = locator.nth(idx)
+                    if not await el.is_visible():
+                        continue
+                    box = await el.bounding_box()
+                    if box and box["x"] < 400:
+                        continue
+                    await el.click(timeout=5_000, force=True)
                     return True
+            except Exception as exc:
+                log.debug("naukri_agent: locator click failed for %r: %s", target, exc)
+                continue
+
+        # 2. Structural DOM fallback inside the right-hand slide-out drawer.
+        try:
+            clicked = await page.evaluate(
+                """(label) => {
+                    const want = label.trim().toLowerCase();
+                    const candidates = Array.from(document.querySelectorAll('label, button, div, span, li')).filter(el => {
+                        const r = el.getBoundingClientRect();
+                        if (r.width === 0 || r.height === 0 || r.height > 76) return false;
+                        if (r.left < window.innerWidth * 0.35) return false;
+                        const txt = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                        return txt === want;
+                    });
+                    if (!candidates.length) return false;
+                    // Prefer the deepest/smallest matching element (closest to the radio label).
+                    candidates.sort((a, b) => (a.getBoundingClientRect().width * a.getBoundingClientRect().height) -
+                                              (b.getBoundingClientRect().width * b.getBoundingClientRect().height));
+                    const el = candidates[0];
+                    const row = el.closest('label, li, [class*="radio" i], [class*="option" i]') || el.parentElement;
+                    const inp = (row && row.querySelector('input[type="radio"], input[type="checkbox"]')) ||
+                                (el.htmlFor ? document.getElementById(el.htmlFor) : null);
+                    el.click();
+                    if (inp) {
+                        inp.checked = true;
+                        inp.dispatchEvent(new Event('input', { bubbles: true }));
+                        inp.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (row && row !== el) row.click();
+                    return true;
+                }""",
+                target,
+            )
+            if clicked:
+                return True
         except Exception as exc:
-            log.debug("naukri_agent: failed to click option %r: %s", option_label, exc)
+            log.debug("naukri_agent: JS fallback click failed for %r: %s", target, exc)
         return False
 
     @staticmethod
@@ -453,6 +521,20 @@ class NaukriChatbotAgent:
                     return True
             except Exception:
                 continue
+        return False
+
+    @staticmethod
+    async def _has_applied_button(page: Any) -> bool:
+        try:
+            applied_re = re.compile(r"^\s*applied\s*$", re.I)
+            btn = page.get_by_role("button", name=applied_re)
+            if await btn.count() > 0 and await btn.first.is_visible():
+                return True
+            span = page.locator("span.already-applied, button#already-applied, #already-applied")
+            if await span.count() > 0 and await span.first.is_visible():
+                return True
+        except Exception:
+            pass
         return False
 
     @staticmethod
