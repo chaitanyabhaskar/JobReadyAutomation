@@ -20,6 +20,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from webapp.backend import db as pg_db
+
 APP_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = APP_ROOT / "src"
 SNAPSHOT_DIR = APP_ROOT / "webapp" / "snapshot"
@@ -56,11 +58,18 @@ def _overrides_path() -> Path:
 
 
 def load_overrides() -> dict[str, dict[str, str]]:
+    if pg_db.is_db_configured():
+        try:
+            return pg_db.load_overrides_db()
+        except Exception:
+            pass
     data = _load_json(_overrides_path())
     return data if isinstance(data, dict) else {}
 
 
 def save_override(job_id: str, *, status: str | None = None, note: str | None = None) -> dict[str, str]:
+    if pg_db.is_db_configured():
+        return pg_db.save_override_db(job_id, status=status, note=note)
     overrides = load_overrides()
     entry = dict(overrides.get(job_id) or {})
     if status is not None and status.strip():
@@ -170,7 +179,7 @@ def _enrich_data(raw: dict[str, Any], *, data_source: str) -> dict[str, Any]:
 
 
 def get_dashboard_payload() -> dict[str, Any]:
-    """Load live local data when available, else bundled/synced snapshot."""
+    """Load live local data when available, else Neon Postgres, else JSON snapshot."""
     if (APP_ROOT / "tracker.csv").is_file():
         try:
             from jobtool.core.dashboard import collect_dashboard_data
@@ -179,6 +188,14 @@ def get_dashboard_payload() -> dict[str, Any]:
             layout = build_layout(APP_ROOT)
             raw = collect_dashboard_data(layout, use_server_route=True)
             return _enrich_data(raw, data_source="local")
+        except Exception:
+            pass
+
+    if pg_db.is_db_configured():
+        try:
+            snap = pg_db.load_snapshot_db()
+            if snap:
+                return _enrich_data(snap, data_source="neon")
         except Exception:
             pass
 
@@ -211,6 +228,8 @@ def get_dashboard_payload() -> dict[str, Any]:
 
 
 def write_snapshot(payload: dict[str, Any]) -> Path:
+    if pg_db.is_db_configured():
+        pg_db.save_snapshot_db(payload)
     _save_json_atomic(SNAPSHOT_FILE, payload)
     return SNAPSHOT_FILE
 

@@ -324,6 +324,8 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
                   <span className="pill-live-dot" />
                   {data?.data_source === "local"
                     ? "LIVE LOCAL DATA"
+                    : data?.data_source === "neon"
+                    ? "NEON POSTGRES LIVE"
                     : data?.data_source === "snapshot"
                     ? "RENDER SNAPSHOT"
                     : "WAITING FOR DATA"}

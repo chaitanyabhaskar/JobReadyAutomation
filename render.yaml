@@ -17,6 +17,8 @@ services:
         value: chaitanya
       - key: DASHBOARD_ADMIN_PASS
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: DASHBOARD_SESSION_SECRET
         generateValue: true
       - key: DASHBOARD_SYNC_TOKEN

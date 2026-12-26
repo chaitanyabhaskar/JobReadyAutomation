@@ -84,3 +84,39 @@ def test_sync_rejects_bad_token_and_auth_fails_closed_when_unconfigured(monkeypa
         headers={"Authorization": "Bearer wrong-tok"},
     )
     assert r_sync_bad.status_code == 401
+
+
+def test_neon_postgres_mode_reads_and_writes_snapshot_and_overrides(monkeypatch, tmp_path) -> None:
+    from webapp.backend import data_store, db as pg_db
+
+    stored: dict[str, object] = {"snapshot": None, "overrides": {}}
+
+    monkeypatch.setattr(data_store, "APP_ROOT", tmp_path)
+    monkeypatch.setattr(pg_db, "is_db_configured", lambda: True)
+    monkeypatch.setattr(pg_db, "save_snapshot_db", lambda payload: stored.__setitem__("snapshot", payload))
+    monkeypatch.setattr(pg_db, "load_snapshot_db", lambda: stored["snapshot"])
+    monkeypatch.setattr(pg_db, "load_overrides_db", lambda: stored["overrides"])
+
+    def _save_ov(job_id: str, *, status=None, note=None):
+        entry = {"status": status or "", "note": note or "", "updated_at": "2026-12-26T12:00:00+05:30"}
+        stored["overrides"][job_id] = entry
+        return entry
+
+    monkeypatch.setattr(pg_db, "save_override_db", _save_ov)
+
+    data_store.write_snapshot(
+        {
+            "generated_at": "2026-12-26 12:00 PM",
+            "kpis": {"active_applied": 2, "unique_companies": 2, "confirmed": 1, "replied": 0, "assessment_interview": 0},
+            "rows": [{"job_id": "abc1", "company": "Stripe", "title": "SDE 2", "platform": "greenhouse", "status": "DIRECT_MATCH", "timestamp": "2026-12-26T10:00:00+05:30"}],
+            "skipped_rows": [],
+            "follow_ups": [],
+            "recent_runs": [],
+        }
+    )
+    data_store.save_override("abc1", status="INTERVIEW", note="Round 1 scheduled")
+
+    payload = data_store.get_dashboard_payload()
+    assert payload["data_source"] == "neon"
+    assert payload["rows"][0]["user_status"] == "INTERVIEW"
+    assert payload["rows"][0]["user_note"] == "Round 1 scheduled"

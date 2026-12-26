@@ -30,13 +30,22 @@ from webapp.backend.data_store import get_dashboard_payload, write_snapshot  # n
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Snapshot & optionally sync JobTool dashboard to Render.")
+    parser = argparse.ArgumentParser(description="Snapshot & optionally sync JobTool dashboard to Neon/Render.")
+    parser.add_argument("--db", action="store_true", help="Write snapshot directly into Neon Postgres (DATABASE_URL).")
     parser.add_argument("--push", action="store_true", help="POST snapshot to RENDER_DASHBOARD_URL/api/sync.")
     args = parser.parse_args(argv)
 
     payload = get_dashboard_payload()
     snap_path = write_snapshot(payload)
     print(f"Snapshot written: {snap_path} (rows={len(payload.get('rows') or [])})")
+
+    from webapp.backend import db as pg_db
+    if args.db:
+        if not pg_db.is_db_configured():
+            print("Set DATABASE_URL to sync directly to Neon Postgres.", file=sys.stderr)
+            return 2
+        pg_db.save_snapshot_db(payload)
+        print("Neon Postgres sync OK.")
 
     if args.push:
         url = (os.environ.get("RENDER_DASHBOARD_URL") or "").strip().rstrip("/")

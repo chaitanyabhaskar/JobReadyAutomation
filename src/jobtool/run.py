@@ -556,6 +556,34 @@ async def _run_locked(
     except Exception as exc:  # noqa: BLE001 - never fail a Run on dashboard build
         log.debug("Dashboard refresh failed: %s", exc)
 
+    # Best-effort remote dashboard sync (Neon direct or Render /api/sync) when configured.
+    try:
+        import json as _json
+        import os as _os
+        import urllib.request as _ureq
+
+        has_db = (_os.environ.get("DATABASE_URL") or "").startswith(("postgres://", "postgresql://"))
+        sync_url = (_os.environ.get("RENDER_DASHBOARD_URL") or "").strip().rstrip("/")
+        sync_tok = (_os.environ.get("DASHBOARD_SYNC_TOKEN") or "").strip()
+        if has_db or (sync_url and sync_tok):
+            from webapp.backend.data_store import get_dashboard_payload, write_snapshot
+
+            payload = get_dashboard_payload()
+            if has_db:
+                write_snapshot(payload)
+                log.info("Synced dashboard snapshot directly to Neon Postgres (%d rows).", len(payload.get("rows") or []))
+            elif sync_url and sync_tok:
+                req = _ureq.Request(
+                    f"{sync_url}/api/sync",
+                    data=_json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json", "Authorization": f"Bearer {sync_tok}"},
+                )
+                with _ureq.urlopen(req, timeout=25):
+                    log.info("Synced dashboard snapshot to Render (%d rows).", len(payload.get("rows") or []))
+    except Exception as exc:  # noqa: BLE001 - never fail a Run on remote sync
+        log.warning("Remote dashboard sync skipped/failed: %s", exc)
+
     # Step 6: clean, single-Run termination (Req 8.2). No catch-up (Req 8.4).
     log.info(
         "Run complete: scanned=%d applied=%d skipped=%d degraded=%s",

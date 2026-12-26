@@ -34,6 +34,7 @@ from webapp.backend.auth import (
     verify_admin_login,
     verify_sync_token,
 )
+from webapp.backend import db as pg_db
 from webapp.backend.data_store import (
     get_dashboard_payload,
     resolve_resume_path,
@@ -70,12 +71,12 @@ async def _security_headers(request: Request, call_next):
 
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "storage": "neon" if pg_db.is_db_configured() else "file"}
 
 
 @app.get("/ping")
 def ping() -> dict[str, str]:
-    return {"status": "ok", "pong": "true"}
+    return {"status": "ok", "pong": "true", "storage": "neon" if pg_db.is_db_configured() else "file"}
 
 
 # --- Public portfolio API (zero private info) ---
