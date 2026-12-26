@@ -1,5 +1,6 @@
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #070911;
   --bg-elevated: rgba(16, 21, 36, 0.72);
   --bg-solid: #101524;
@@ -25,6 +26,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #f4f6fb;
   --bg-elevated: rgba(255, 255, 255, 0.86);
   --bg-solid: #ffffff;
@@ -88,6 +90,48 @@ button, input, select, textarea {
   font-family: inherit;
 }
 
+/* Disable element-level transitions while capturing View Transition snapshots
+   so the new theme is captured crisp instead of mid-fade. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* Native GPU-composited radial reveal matching screen refresh rate (60/120/144Hz) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Smooth fallback fade for browsers without View Transitions API */
+html.theme-fade-fallback,
+html.theme-fade-fallback body,
+html.theme-fade-fallback .glass,
+html.theme-fade-fallback aside,
+html.theme-fade-fallback header {
+  transition:
+    background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb,
+  .pill-live-dot,
+  .fade-up,
+  .spin {
+    animation: none !important;
+  }
+}
+
 /* ---------- Ambient Aurora Background ---------- */
 
 .aurora-bg {
@@ -103,6 +147,7 @@ button, input, select, textarea {
   border-radius: 999px;
   filter: blur(95px);
   opacity: 0.9;
+  will-change: transform;
   animation: floatOrb 18s ease-in-out infinite alternate;
 }
 

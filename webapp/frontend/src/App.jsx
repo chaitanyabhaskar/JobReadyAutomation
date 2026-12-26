@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "./api.js";
 import PortfolioPage from "./components/PortfolioPage.jsx";
 import LoginPage from "./components/LoginPage.jsx";
@@ -49,7 +50,72 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  const toggleTheme = useCallback((event) => {
+    const next = theme === "dark" ? "light" : "dark";
+    const root = document.documentElement;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    if (!document.startViewTransition || reduced) {
+      if (!reduced) {
+        root.classList.add("theme-fade-fallback");
+        window.setTimeout(() => root.classList.remove("theme-fade-fallback"), 420);
+      }
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("jt_theme", next);
+      setTheme(next);
+      return;
+    }
+
+    let x = window.innerWidth - 60;
+    let y = 28;
+    if (event?.currentTarget?.getBoundingClientRect) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height / 2;
+    } else if (typeof event?.clientX === "number" && event.clientX > 0) {
+      x = event.clientX;
+      y = event.clientY;
+    }
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    root.classList.add("theme-switching");
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("jt_theme", next);
+        setTheme(next);
+      });
+    });
+
+    transition.ready
+      .then(() => {
+        root.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 520,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          }
+        );
+      })
+      .catch(() => {
+        // Rapid consecutive toggles cancel the prior transition cleanly.
+      });
+
+    transition.finished
+      .catch(() => {})
+      .finally(() => {
+        root.classList.remove("theme-switching");
+      });
+  }, [theme]);
 
   const handleLoginSuccess = (username) => {
     setAuth((prev) => ({ ...prev, loading: false, authenticated: true, username }));
