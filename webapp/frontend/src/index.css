@@ -57,10 +57,6 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -132,49 +128,21 @@ html.theme-fade-fallback header {
   }
 }
 
-/* ---------- Ambient Aurora Background ---------- */
+/* ---------- Static GPU-Light Aurora Mesh (zero per-frame blur thrash) ---------- */
 
 .aurora-bg {
   position: fixed;
   inset: 0;
   z-index: -2;
-  overflow: hidden;
   pointer-events: none;
+  background:
+    radial-gradient(640px 520px at 8% -5%, var(--glow-violet), transparent 68%),
+    radial-gradient(560px 460px at 94% 24%, var(--glow-cyan), transparent 68%),
+    radial-gradient(560px 460px at 42% 102%, var(--glow-emerald), transparent 70%);
 }
 
 .aurora-orb {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(95px);
-  opacity: 0.9;
-  will-change: transform;
-  animation: floatOrb 18s ease-in-out infinite alternate;
-}
-
-.aurora-orb-1 {
-  width: 560px;
-  height: 560px;
-  top: -180px;
-  left: -120px;
-  background: var(--glow-violet);
-}
-
-.aurora-orb-2 {
-  width: 480px;
-  height: 480px;
-  top: 25%;
-  right: -140px;
-  background: var(--glow-cyan);
-  animation-delay: -6s;
-}
-
-.aurora-orb-3 {
-  width: 440px;
-  height: 440px;
-  bottom: -160px;
-  left: 32%;
-  background: var(--glow-emerald);
-  animation-delay: -11s;
+  display: none;
 }
 
 .grid-overlay {
@@ -219,12 +187,18 @@ html.theme-fade-fallback header {
 
 /* ---------- Shared Surfaces & Buttons ---------- */
 
+/* Refined matte surface (no per-card backdrop-filter blur -> silky 120Hz+ scroll) */
 .glass {
-  background: var(--bg-elevated);
+  background: var(--bg-solid);
+  background: color-mix(in srgb, var(--bg-solid) 92%, transparent);
   border: 1px solid var(--border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 30px -22px rgba(0, 0, 0, 0.55);
+  contain: layout style;
+}
+
+[data-theme="light"] .glass {
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.14);
 }
 
 .gradient-text {
@@ -250,7 +224,7 @@ html.theme-fade-fallback header {
 }
 
 .btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translate3d(0, -1px, 0);
 }
 
 .btn:disabled {
@@ -389,7 +363,8 @@ html.theme-fade-fallback header {
   top: 0;
   z-index: 40;
   background: var(--nav-bg);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -575,7 +550,7 @@ html.theme-fade-fallback header {
 }
 
 .metric-card:hover {
-  transform: translateY(-3px);
+  transform: translate3d(0, -3px, 0);
   border-color: var(--border-strong);
 }
 
@@ -687,7 +662,7 @@ html.theme-fade-fallback header {
 }
 
 .proj-card:hover {
-  transform: translateY(-4px);
+  transform: translate3d(0, -3px, 0);
   border-color: var(--border-strong);
 }
 
@@ -731,7 +706,7 @@ html.theme-fade-fallback header {
 }
 
 .skill-card:hover {
-  transform: translateY(-2px);
+  transform: translate3d(0, -2px, 0);
   border-color: var(--border-strong);
 }
 
@@ -865,11 +840,11 @@ html.theme-fade-fallback header {
   height: 100vh;
   padding: 20px 14px;
   border-right: 1px solid var(--border);
-  background: var(--nav-bg);
-  backdrop-filter: blur(18px);
+  background: var(--bg-solid);
   display: flex;
   flex-direction: column;
   gap: 18px;
+  contain: layout style;
 }
 
 .dash-nav {
@@ -1005,6 +980,15 @@ html.theme-fade-fallback header {
   margin-bottom: 16px;
 }
 
+.metric-card,
+.proj-card,
+.skill-card,
+.kpi-card,
+.queue-card,
+.chart-card {
+  will-change: transform;
+}
+
 .table-card {
   border-radius: 20px;
   overflow: hidden;
@@ -1086,10 +1070,20 @@ html.theme-fade-fallback header {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(2, 6, 23, 0.62);
   display: flex;
   justify-content: flex-end;
+  animation: fadeIn 0.16s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from { transform: translate3d(28px, 0, 0); opacity: 0.7; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
 .drawer-panel {
@@ -1102,7 +1096,9 @@ html.theme-fade-fallback header {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.45);
+  animation: slideInRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .detail-kv {

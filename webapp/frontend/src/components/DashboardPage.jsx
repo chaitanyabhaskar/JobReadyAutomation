@@ -104,6 +104,124 @@ function exportRowsToCsv(rows) {
   URL.revokeObjectURL(link.href);
 }
 
+const OverviewCharts = React.memo(function OverviewCharts({ charts, theme }) {
+  const chartAxisColor = theme === "dark" ? "#94a3b8" : "#475569";
+  const tooltipStyle = useMemo(
+    () => ({
+      backgroundColor: theme === "dark" ? "#101524" : "#ffffff",
+      border: "1px solid var(--border-strong)",
+      borderRadius: 12,
+      color: "var(--text)",
+      fontSize: 12.5,
+    }),
+    [theme]
+  );
+
+  return (
+    <>
+      <section className="charts-grid">
+        <div className="glass chart-card">
+          <h3>Application Momentum</h3>
+          <p className="chart-sub">Active applications vs queued/direct matches over recent days</p>
+          <div style={{ width: "100%", height: 270 }}>
+            <ResponsiveContainer>
+              <AreaChart data={charts.timeline}>
+                <defs>
+                  <linearGradient id="gradApplied" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="gradQueue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="date" stroke={chartAxisColor} fontSize={12} />
+                <YAxis stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Area type="monotone" dataKey="applied" name="Applied" stroke="#8b5cf6" fill="url(#gradApplied)" strokeWidth={2.2} isAnimationActive={false} />
+                <Area type="monotone" dataKey="queued_or_matched" name="Matched / Manual" stroke="#22d3ee" fill="url(#gradQueue)" strokeWidth={2} isAnimationActive={false} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="glass chart-card">
+          <h3>Status Breakdown</h3>
+          <p className="chart-sub">Current distribution across your pipeline</p>
+          <div style={{ width: "100%", height: 210 }}>
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie
+                  data={charts.by_status}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={54}
+                  outerRadius={86}
+                  paddingAngle={3}
+                  isAnimationActive={false}
+                >
+                  {charts.by_status.map((entry, idx) => (
+                    <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 8 }}>
+            {charts.by_status.slice(0, 6).map((entry, idx) => (
+              <span key={entry.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--text-muted)" }}>
+                <span style={{ width: 8, height: 8, borderRadius: 99, background: PIE_COLORS[idx % PIE_COLORS.length] }} />
+                {entry.name.replace(/_/g, " ")} <strong className="font-mono" style={{ color: "var(--text)" }}>{entry.value}</strong>
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="charts-grid">
+        <div className="glass chart-card">
+          <h3>Top Companies (Active)</h3>
+          <p className="chart-sub">Unique-company distribution (anti-spam guard targets 1 role/company)</p>
+          <div style={{ width: "100%", height: 250 }}>
+            <ResponsiveContainer>
+              <BarChart data={charts.top_companies} layout="vertical" margin={{ left: 10, right: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis type="number" stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" stroke={chartAxisColor} fontSize={11.5} width={120} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="count" name="Applications" fill="#6366f1" radius={[0, 8, 8, 0]} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="glass chart-card">
+          <h3>Response Funnel</h3>
+          <p className="chart-sub">Conversion tracked by the read-only Gmail IMAP checker</p>
+          <div style={{ width: "100%", height: 250 }}>
+            <ResponsiveContainer>
+              <BarChart data={charts.funnel}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="stage" stroke={chartAxisColor} fontSize={11.5} />
+                <YAxis stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="count" name="Count" radius={[8, 8, 0, 0]} isAnimationActive={false}>
+                  {charts.funnel.map((entry, idx) => (
+                    <Cell key={entry.stage} fill={["#8b5cf6", "#22d3ee", "#f59e0b", "#10b981"][idx % 4]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+});
+
 export default function DashboardPage({ username, theme, onToggleTheme, onLogout, onNavigate }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -117,6 +235,7 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
   const [platformFilter, setPlatformFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("newest");
   const [skipQuery, setSkipQuery] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(60);
 
   // Drawer + note editor
   const [selected, setSelected] = useState(null);
@@ -237,6 +356,8 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
     }
   };
 
+  const visibleRows = useMemo(() => filteredRows.slice(0, visibleLimit), [filteredRows, visibleLimit]);
+
   const navItems = [
     { id: "overview", label: "Overview", icon: LayoutDashboard, count: null },
     { id: "applications", label: "Applications", icon: Briefcase, count: rows.length },
@@ -245,15 +366,6 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
     { id: "skipped", label: "Audit Log", icon: ShieldAlert, count: skippedRows.length },
     { id: "runs", label: "Run History", icon: Activity, count: recentRuns.length },
   ];
-
-  const chartAxisColor = theme === "dark" ? "#94a3b8" : "#475569";
-  const tooltipStyle = {
-    backgroundColor: theme === "dark" ? "#101524" : "#ffffff",
-    border: "1px solid var(--border-strong)",
-    borderRadius: 12,
-    color: "var(--text)",
-    fontSize: 12.5,
-  };
 
   return (
     <div className="dash-shell">
@@ -399,105 +511,7 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
                   </div>
                 </section>
 
-                <section className="charts-grid">
-                  <div className="glass chart-card">
-                    <h3>Application Momentum</h3>
-                    <p className="chart-sub">Active applications vs queued/direct matches over recent days</p>
-                    <div style={{ width: "100%", height: 270 }}>
-                      <ResponsiveContainer>
-                        <AreaChart data={charts.timeline}>
-                          <defs>
-                            <linearGradient id="gradApplied" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.45} />
-                              <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                            </linearGradient>
-                            <linearGradient id="gradQueue" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.35} />
-                              <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                          <XAxis dataKey="date" stroke={chartAxisColor} fontSize={12} />
-                          <YAxis stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
-                          <Tooltip contentStyle={tooltipStyle} />
-                          <Area type="monotone" dataKey="applied" name="Applied" stroke="#8b5cf6" fill="url(#gradApplied)" strokeWidth={2.2} />
-                          <Area type="monotone" dataKey="queued_or_matched" name="Matched / Manual" stroke="#22d3ee" fill="url(#gradQueue)" strokeWidth={2} />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-
-                  <div className="glass chart-card">
-                    <h3>Status Breakdown</h3>
-                    <p className="chart-sub">Current distribution across your pipeline</p>
-                    <div style={{ width: "100%", height: 210 }}>
-                      <ResponsiveContainer>
-                        <PieChart>
-                          <Pie
-                            data={charts.by_status}
-                            dataKey="value"
-                            nameKey="name"
-                            innerRadius={54}
-                            outerRadius={86}
-                            paddingAngle={3}
-                            isAnimationActive={false}
-                          >
-                            {charts.by_status.map((entry, idx) => (
-                              <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip contentStyle={tooltipStyle} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 8 }}>
-                      {charts.by_status.slice(0, 6).map((entry, idx) => (
-                        <span key={entry.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--text-muted)" }}>
-                          <span style={{ width: 8, height: 8, borderRadius: 99, background: PIE_COLORS[idx % PIE_COLORS.length] }} />
-                          {entry.name.replace(/_/g, " ")} <strong className="font-mono" style={{ color: "var(--text)" }}>{entry.value}</strong>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-
-                <section className="charts-grid">
-                  <div className="glass chart-card">
-                    <h3>Top Companies (Active)</h3>
-                    <p className="chart-sub">Unique-company distribution (anti-spam guard targets 1 role/company)</p>
-                    <div style={{ width: "100%", height: 250 }}>
-                      <ResponsiveContainer>
-                        <BarChart data={charts.top_companies} layout="vertical" margin={{ left: 10, right: 16 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                          <XAxis type="number" stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
-                          <YAxis type="category" dataKey="name" stroke={chartAxisColor} fontSize={11.5} width={120} />
-                          <Tooltip contentStyle={tooltipStyle} />
-                          <Bar dataKey="count" name="Applications" fill="#6366f1" radius={[0, 8, 8, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-
-                  <div className="glass chart-card">
-                    <h3>Response Funnel</h3>
-                    <p className="chart-sub">Conversion tracked by the read-only Gmail IMAP checker</p>
-                    <div style={{ width: "100%", height: 250 }}>
-                      <ResponsiveContainer>
-                        <BarChart data={charts.funnel}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                          <XAxis dataKey="stage" stroke={chartAxisColor} fontSize={11.5} />
-                          <YAxis stroke={chartAxisColor} fontSize={12} allowDecimals={false} />
-                          <Tooltip contentStyle={tooltipStyle} />
-                          <Bar dataKey="count" name="Count" radius={[8, 8, 0, 0]}>
-                            {charts.funnel.map((entry, idx) => (
-                              <Cell key={entry.stage} fill={["#8b5cf6", "#22d3ee", "#f59e0b", "#10b981"][idx % 4]} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                </section>
+                <OverviewCharts charts={charts} theme={theme} />
               </div>
             )}
 
@@ -553,7 +567,7 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredRows.map((r) => {
+                        {visibleRows.map((r) => {
                           const effStatus = r.user_status || r.status;
                           const href = safeUrl(r.url);
                           return (
@@ -604,6 +618,21 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
                       </tbody>
                     </table>
                   </div>
+                  {filteredRows.length > visibleRows.length && (
+                    <div style={{ padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border)" }}>
+                      <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                        Showing {visibleRows.length} of {filteredRows.length} applications
+                      </span>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setVisibleLimit((n) => n + 60)}>
+                          Load 60 more
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVisibleLimit(filteredRows.length)}>
+                          Show all
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -763,7 +792,7 @@ export default function DashboardPage({ username, theme, onToggleTheme, onLogout
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredSkipped.slice(0, 200).map((r) => (
+                        {filteredSkipped.slice(0, 60).map((r) => (
                           <tr key={`s-${r.job_id}-${r.timestamp}`}>
                             <td style={{ fontWeight: 600 }}>{r.company || "—"}</td>
                             <td>{r.title || "—"}</td>
